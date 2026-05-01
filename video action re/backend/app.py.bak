@@ -1,0 +1,43 @@
+from fastapi import FastAPI, File, UploadFile
+from fastapi.responses import JSONResponse
+import uvicorn
+from fastapi import UploadFile, File, HTTPException
+from typing import Dict
+
+
+app = FastAPI()
+
+@app.get("/")
+def root():
+    return {"message": "Backend Working ✅"}
+
+@app.post("/predict-video")
+async def predict_video(file: UploadFile = File(...)):
+    return JSONResponse({"prediction": "Walking"})
+    
+if __name__ == "__main__":
+    uvicorn.run(app, host="127.0.0.1", port=5000)
+    
+from fastapi.middleware.cors import CORSMiddleware
+
+# ✅ Allow frontend access
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# ✅ New API: Return Class Names
+@app.get("/classes")
+async def get_classes():
+    return {"classes": ["Walking", "Running", "Jumping"]}
+
+# ✅ New API: Video Upload Predict (Compatibility)
+@app.post("/predict-video")
+async def predict_video(file: UploadFile = File(...)):
+    filename = file.filename
+    print("✅ Received File:", filename)
+    return {"filename": filename, "prediction": "Walking"}
+

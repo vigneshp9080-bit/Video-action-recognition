@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Emotion & Action Demo</title>
+<style>
+  :root{
+    --bg:#0f1724;
+    --card:#0b1220;
+    --accent:#06b6d4;
+    --muted:#94a3b8;
+    --success:#10b981;
+    --danger:#ef4444;
+    --glass: rgba(255,255,255,0.03);
+  }
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,#071027 0%, #06121a 100%);font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;}
+  .wrap{max-width:1100px;margin:28px auto;padding:22px;border-radius:14px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));box-shadow: 0 6px 30px rgba(2,6,23,0.6);color:#e6eef6}
+  header{display:flex;align-items:center;gap:14px}
+  .logo{width:56px;height:56px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#7c3aed);display:flex;align-items:center;justify-content:center;font-weight:700;color:white;font-size:20px;box-shadow:0 4px 18px rgba(6,182,212,0.12)}
+  h1{font-size:20px;margin:0}
+  p.lead{margin:2px 0 12px;color:var(--muted);font-size:13px}
+
+  .grid{display:grid;grid-template-columns:360px 1fr;gap:18px;margin-top:18px}
+  .card{background:var(--card);padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,0.02)}
+  .small{font-size:13px;color:var(--muted)}
+
+  /* classes list */
+  .classes{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .chip{padding:6px 10px;background:var(--glass);border-radius:999px;color:var(--muted);font-size:12px}
+
+  /* uploader */
+  .uploader{border:2px dashed rgba(255,255,255,0.03);padding:12px;border-radius:10px;text-align:center;transition:transform .15s ease, background .15s}
+  .uploader.drag{transform:scale(1.01);background:linear-gradient(90deg, rgba(6,182,212,0.03), rgba(124,58,237,0.02));}
+  input[type=file]{display:none}
+
+  .btn{display:inline-block;padding:8px 12px;background:var(--accent);color:#042f3a;border:none;border-radius:8px;cursor:pointer;font-weight:600;box-shadow:0 6px 18px rgba(6,182,212,0.08)}
+  .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.03);color:var(--muted);box-shadow:none}
+
+  .preview{margin-top:12px;border-radius:8px;overflow:hidden;border:1px solid rgba(255,255,255,0.02);background:#08101b}
+  .preview img,.preview video{width:100%;display:block}
+
+  .progress{height:10px;background:rgba(255,255,255,0.04);border-radius:999px;overflow:hidden;margin-top:8px;display:none}
+  .progress > i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--accent),#7c3aed);transition:width .2s linear}
+
+  .result{margin-top:12px;padding:10px;border-radius:10px;background:linear-gradient(90deg, rgba(255,255,255,0.01), rgba(255,255,255,0.005));display:flex;align-items:center;gap:12px}
+  .label{font-weight:700;font-size:16px}
+  .confidence{flex:1}
+  .confidence .bar{height:12px;border-radius:999px;background:rgba(255,255,255,0.03);overflow:hidden}
+  .confidence .bar > i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--success),#06b6d4);transition:width .4s ease}
+  .meta{font-size:12px;color:var(--muted)}
+
+  /* webcam */
+  .camwrap{display:flex;flex-direction:column;gap:8px;align-items:center}
+  video#cam{width:100%;border-radius:8px;background:#000}
+
+  /* small responsive */
+  @media (max-width:920px){
+    .grid{grid-template-columns:1fr;max-width:780px}
+    .logo{width:48px;height:48px}
+  }
+
+  /* spinner */
+  .spinner{width:28px;height:28px;border-radius:50%;border:3px solid rgba(255,255,255,0.06);border-top-color:var(--accent);animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="logo">VA</div>
+      <div>
+        <h1>Video & Image Action Demo</h1>
+        <p class="lead">Upload an image or video, or use your webcam. The model will predict the class and confidence.</p>
+      </div>
+    </header>
+
+    <div style="margin-top:12px" class="small">Detected classes on server:</div>
+    <div id="classes" class="classes small" style="margin-bottom:6px">loading...</div>
+
+    <div class="grid">
+      <div>
+        <!-- Image uploader -->
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div><strong>Image</strong><div class="small">Upload or drag an image</div></div>
+            <div id="imgSpinner" style="visibility:hidden"><span class="spinner"></span></div>
+          </div>
+
+          <div id="imgDrop" class="uploader" style="margin-top:12px">
+            <div style="padding:16px">
+              <div style="font-weight:700">Drop image here</div>
+              <div class="small" style="margin-top:6px">or click to choose</div>
+              <div style="margin-top:10px">
+                <label class="btn" for="imgFile">Choose image</label>
+                <input id="imgFile" type="file" accept="image/*"/>
+              </div>
+            </div>
+          </div>
+
+          <div class="preview" id="imgPreview" style="display:none;margin-top:10px"></div>
+          <div class="progress" id="imgProgress"><i></i></div>
+          <div id="imgResult"></div>
+        </div>
+
+        <!-- Webcam -->
+        <div class="card" style="margin-top:14px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div><strong>Webcam</strong><div class="small">Snap a frame for prediction</div></div>
+            <div id="camSpinner" style="visibility:hidden"><span class="spinner"></span></div>
+          </div>
+
+          <div class="camwrap" style="margin-top:12px">
+            <video id="cam" autoplay playsinline></video>
+            <div style="display:flex;gap:8px;margin-top:8px">
+              <button class="btn" onclick="startCam()">Start</button>
+              <button class="btn ghost" onclick="stopCam()">Stop</button>
+              <button class="btn" onclick="snap()">Snap & Predict</button>
+            </div>
+            <div id="camResult" style="width:100%;margin-top:8px"></div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <!-- Video uploader -->
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div><strong>Video</strong><div class="small">Upload a short clip (mp4/avi)</div></div>
+            <div id="vidSpinner" style="visibility:hidden"><span class="spinner"></span></div>
+          </div>
+
+          <div id="vidDrop" class="uploader" style="margin-top:12px">
+            <div style="padding:16px">
+              <div style="font-weight:700">Drop video here</div>
+              <div class="small" style="margin-top:6px">or click to choose</div>
+              <div style="margin-top:10px">
+                <label class="btn" for="vidFile">Choose video</label>
+                <input id="vidFile" type="file" accept="video/*"/>
+              </div>
+            </div>
+          </div>
+
+          <div class="preview" id="vidPreview" style="display:none;margin-top:10px"></div>
+          <div class="progress" id="vidProgress"><i></i></div>
+          <div id="vidResult"></div>
+        </div>
+
+        <!-- Recent predictions -->
+        <div class="card" style="margin-top:14px">
+          <div><strong>Recent prediction</strong><div class="small">Latest label + confidence</div></div>
+          <div id="latest" style="margin-top:12px"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ------------------------
+   Configuration
+   ------------------------ */
+// Use backend origin explicitly so UI always calls correct server.
+// If you serve frontend from backend's root, you can change this to "location.origin".
+const API = "http://127.0.0.1:5000";
+
+
+const CLASSES_EL = document.getElementById('classes');
+const IMG_FILE = document.getElementById('imgFile');
+const VID_FILE = document.getElementById('vidFile');
+const IMG_DROP = document.getElementById('imgDrop');
+const VID_DROP = document.getElementById('vidDrop');
+const IMG_PREVIEW = document.getElementById('imgPreview');
+const VID_PREVIEW = document.getElementById('vidPreview');
+const IMG_PROGRESS = document.getElementById('imgProgress');
+const VID_PROGRESS = document.getElementById('vidProgress');
+const IMG_RESULT = document.getElementById('imgResult');
+const VID_RESULT = document.getElementById('vidResult');
+const LATEST = document.getElementById('latest');
+
+let classes = [];
+
+/* ------------------------
+   Utils
+   ------------------------ */
+function showClasses(list){
+  classes = list;
+  CLASSES_EL.innerHTML = '';
+  list.forEach(c => {
+    const el = document.createElement('div');
+    el.className = 'chip';
+    el.innerText = c;
+    CLASSES_EL.appendChild(el);
+  });
+}
+
+async function fetchClasses(){
+  try{
+    const r = await fetch(API + '/classes');
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    showClasses(j.classes || []);
+  }catch(e){
+    CLASSES_EL.innerText = 'Could not load classes: ' + (e.message || e);
+  }
+}
+fetchClasses();
+
+function makeResultNode(label, confidence, filename){
+  const wrap = document.createElement('div');
+  wrap.className = 'result';
+  const lbl = document.createElement('div');
+  lbl.className = 'label';
+  lbl.innerText = label;
+  const confWrap = document.createElement('div');
+  confWrap.className = 'confidence';
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+  meta.innerText = filename ? filename + ' • ' + (confidence*100).toFixed(1)+'%' : (confidence*100).toFixed(1)+'%';
+  const bar = document.createElement('div');
+  bar.className = 'bar';
+  const inner = document.createElement('i');
+  inner.style.width = (confidence*100) + '%';
+  bar.appendChild(inner);
+  confWrap.appendChild(bar);
+  wrap.appendChild(lbl);
+  wrap.appendChild(confWrap);
+  wrap.appendChild(meta);
+  return wrap;
+}
+
+function displayLatest(label, confidence){
+  LATEST.innerHTML = '';
+  const n = makeResultNode(label, confidence, 'latest');
+  LATEST.appendChild(n);
+}
+
+/* ------------------------
+   Drag & Drop helpers
+   ------------------------ */
+function preventDefaults(e){ e.preventDefault(); e.stopPropagation(); }
+['dragenter','dragover','dragleave','drop'].forEach(ev => {
+  IMG_DROP.addEventListener(ev, preventDefaults, false);
+  VID_DROP.addEventListener(ev, preventDefaults, false);
+});
+['dragenter','dragover'].forEach(ev => {
+  IMG_DROP.addEventListener(ev, ()=>IMG_DROP.classList.add('drag'));
+  VID_DROP.addEventListener(ev, ()=>VID_DROP.classList.add('drag'));
+});
+['dragleave','drop'].forEach(ev => {
+  IMG_DROP.addEventListener(ev, ()=>IMG_DROP.classList.remove('drag'));
+  VID_DROP.addEventListener(ev, ()=>VID_DROP.classList.remove('drag'));
+});
+IMG_DROP.addEventListener('drop', e=>{
+  const f = e.dataTransfer.files[0];
+  if(f) handleImageFile(f);
+}, false);
+VID_DROP.addEventListener('drop', e=>{
+  const f = e.dataTransfer.files[0];
+  if(f) handleVideoFile(f);
+}, false);
+
+/* ------------------------
+   File handling
+   ------------------------ */
+IMG_FILE.addEventListener('change', ()=>{ if(IMG_FILE.files[0]) handleImageFile(IMG_FILE.files[0]); });
+VID_FILE.addEventListener('change', ()=>{ if(VID_FILE.files[0]) handleVideoFile(VID_FILE.files[0]); });
+
+function handleImageFile(file){
+  IMG_PREVIEW.style.display = 'block';
+  IMG_PREVIEW.innerHTML = '';
+  const img = document.createElement('img');
+  img.src = URL.createObjectURL(file);
+  IMG_PREVIEW.appendChild(img);
+  uploadFileXHR('/predict/image', file, IMG_PROGRESS, (err,json)=>{
+    if(err){ IMG_RESULT.innerText = 'Error: '+err; return; }
+    IMG_RESULT.innerHTML = '';
+    const label = json.label ?? json.prediction ?? json.filename ?? "unknown";
+const confidence = typeof json.confidence === "number" ? json.confidence : (json.conf ?? 0);
+IMG_RESULT.appendChild(makeResultNode(label, confidence, file.name));
+
+    displayLatest(json.label, json.confidence);
+    document.getElementById('imgSpinner').style.visibility = 'hidden';
+  }, ()=>{ document.getElementById('imgSpinner').style.visibility = 'visible'; });
+}
+
+function handleVideoFile(file){
+  VID_PREVIEW.style.display = 'block';
+  VID_PREVIEW.innerHTML = '';
+  const vid = document.createElement('video');
+  vid.controls = true;
+  vid.src = URL.createObjectURL(file);
+  VID_PREVIEW.appendChild(vid);
+  uploadFileXHR('/predict/video', file, VID_PROGRESS, (err,json)=>{
+    if(err){ VID_RESULT.innerText = 'Error: '+err; return; }
+    VID_RESULT.innerHTML = '';
+    VID_RESULT.appendChild(makeResultNode(json.label, json.confidence, file.name));
+    displayLatest(json.label, json.confidence);
+    document.getElementById('vidSpinner').style.visibility = 'hidden';
+  }, ()=>{ document.getElementById('vidSpinner').style.visibility = 'visible'; });
+}
+
+/* ------------------------
+   Upload with progress (XHR)
+   ------------------------ */
+function uploadFileXHR(path, file, progressEl, cb, onStart){
+  try{
+    progressEl.style.display = 'block';
+    progressEl.querySelector('i').style.width = '0%';
+    if(onStart) onStart();
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', API + path);
+    xhr.responseType = 'json';
+    xhr.upload.onprogress = function(e){
+      if(e.lengthComputable){
+        const pct = Math.round((e.loaded / e.total) * 100);
+        progressEl.querySelector('i').style.width = pct + '%';
+      }
+    };
+    xhr.onload = function(){
+      // robust parsing: sometimes server returns text or html on error
+      let resp = null;
+      try{
+        resp = (xhr.responseType === 'json') ? xhr.response : JSON.parse(xhr.responseText);
+      }catch(e){
+        resp = { detail: xhr.responseText || xhr.statusText };
+      }
+      if(xhr.status >= 200 && xhr.status < 300){
+        cb(null, resp);
+      }else{
+        const msg = resp && resp.detail ? resp.detail : (xhr.status + ' ' + xhr.statusText);
+        cb('Server error: ' + msg);
+      }
+      setTimeout(()=>progressEl.style.display='none',600);
+    };
+    xhr.onerror = function(){ cb('Network or CORS error'); progressEl.style.display='none'; };
+    const fd = new FormData();
+    fd.append('file', file);
+    xhr.send(fd);
+  }catch(e){
+    cb('Upload failed: ' + e.message);
+    progressEl.style.display='none';
+  }
+}
+
+/* ------------------------
+   Webcam
+   ------------------------ */
+let stream;
+async function startCam(){
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    const cam = document.getElementById('cam');
+    cam.srcObject = stream;
+  }catch(e){ alert('Cannot access camera: ' + e.message); }
+}
+function stopCam(){
+  if(stream){ stream.getTracks().forEach(t=>t.stop()); stream = null; const cam=document.getElementById('cam'); cam.srcObject=null; }
+}
+async function snap(){
+  if(!stream) return alert('Start the camera first');
+  document.getElementById('camSpinner').style.visibility = 'visible';
+  const cam = document.getElementById('cam');
+  const canvas = document.createElement('canvas');
+  canvas.width = cam.videoWidth || 640; canvas.height = cam.videoHeight || 480;
+  canvas.getContext('2d').drawImage(cam,0,0,canvas.width,canvas.height);
+  const b64 = canvas.toDataURL('image/jpeg');
+  try{
+    const res = await fetch(API + '/predict/frame', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ b64 }) });
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const j = await res.json();
+    document.getElementById('camResult').innerHTML = '';
+    document.getElementById('camResult').appendChild(makeResultNode(j.label, j.confidence, 'webcam'));
+    displayLatest(j.label, j.confidence);
+  }catch(e){ document.getElementById('camResult').innerText = 'Error: '+ (e.message || e); }
+  document.getElementById('camSpinner').style.visibility = 'hidden';
+}
+
+/* ------------------------
+   Init
+   ------------------------ */
+fetchClasses();
+</script>
+</body>
+</html>
